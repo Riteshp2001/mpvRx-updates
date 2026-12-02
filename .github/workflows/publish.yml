@@ -1,0 +1,90 @@
+name: Publish mpvRx CI build
+
+on:
+  push:
+    branches: [main]
+    paths: [delivery.json]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: publish-ci
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: github.repository == 'Riteshp2001/mpvRx-updates' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      SOURCE_REPO: Riteshp2001/mpvRx
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Download and verify the signed artifacts
+        id: build
+        shell: bash
+        run: |
+          set -euo pipefail
+          jq -e '
+            (.transfer | test("^ci-transfer-[1-9][0-9]{0,15}-[1-9][0-9]{0,8}$")) and
+            (.tag | test("^ci-[1-9][0-9]{0,8}(-rollback)?$")) and
+            (.sha | test("^[0-9a-f]{40}$")) and
+            (.version | test("^[0-9]+\\.[0-9]+\\.[0-9]+$")) and
+            (.checksum | test("^[0-9a-f]{64}$"))
+          ' delivery.json > /dev/null
+          read -r transfer tag sha version checksum < <(jq -r '[.transfer,.tag,.sha,.version,.checksum] | @tsv' delivery.json)
+          code=${tag#ci-}
+          code=${code%-rollback}
+          (( code <= 209999999 ))
+          latest=$(gh release list --limit 1 --exclude-drafts --exclude-pre-releases --json tagName --jq '.[0].tagName // ""')
+          if [[ "$latest" =~ ^ci-([0-9]+)(-rollback)?$ ]] && (( BASH_REMATCH[1] >= code )); then
+            echo "$tag is already published or superseded by $latest."
+            exit 0
+          fi
+
+          base="https://github.com/$SOURCE_REPO/releases/download/$transfer"
+          mkdir assets
+          cd assets
+          curl --fail --silent --show-error --location --retry 4 "$base/checksums.txt" -o checksums.txt
+          printf '%s  checksums.txt\n' "$checksum" | sha256sum --check
+          variants=(universal armeabi-v7a arm64-v8a x86 x86_64 fongmi no-vulkan)
+          for variant in "${variants[@]}"; do
+            file="mpvRx-$variant-$tag.apk"
+            curl --fail --silent --show-error --location --retry 4 "$base/$file" -o "$file"
+          done
+          sha256sum --check --strict checksums.txt
+          for variant in "${variants[@]}"; do
+            grep -Eq "^[[:xdigit:]]{64}  \./mpvRx-$variant-$tag\.apk$" checksums.txt
+          done
+
+          run_id=${transfer#ci-transfer-}
+          run_id=${run_id%-*}
+          {
+            printf 'Automated sideload build from [mpvRx `%s`](https://github.com/%s/commit/%s).\n\n' "${sha:0:8}" "$SOURCE_REPO" "$sha"
+            printf '[CI run](https://github.com/%s/actions/runs/%s) · App version: `%s`\n\n' "$SOURCE_REPO" "$run_id" "$version"
+            if [[ "$tag" == *-rollback ]]; then
+              printf '**Rollback:** Older source rebuilt with a newer Android version code. Review and install manually.\n'
+            else
+              printf 'This is a CI build, not a stable release. It may contain regressions.\n'
+            fi
+          } > ../notes.md
+          {
+            echo "tag=$tag"
+            echo "title=mpvRx $version CI (${sha:0:8})"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Publish the complete build
+        if: steps.build.outputs.tag != ''
+        env:
+          TAG: ${{ steps.build.outputs.tag }}
+          TITLE: ${{ steps.build.outputs.title }}
+        run: |
+          gh release create "$TAG" --target "$GITHUB_SHA" --latest --title "$TITLE" \
+            --notes-file notes.md assets/*.apk assets/checksums.txt
