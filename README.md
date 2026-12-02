@@ -2,7 +2,7 @@
 
 This is the official CI update feed for the sideload editions of [mpvRx](https://github.com/Riteshp2001/mpvRx). The [latest CI build](https://github.com/Riteshp2001/mpvRx-updates/releases/latest) contains signed Standard, FongMi, and No Vulkan APKs and their SHA-256 checksums. For production use, choose a [stable release](https://github.com/Riteshp2001/mpvRx/releases/latest) instead. Google Play updates are not distributed here.
 
-In mpvRx, use **Settings → About → Updates → Use CI builds** to follow this feed. CI builds may contain regressions. A rollback is an older source commit rebuilt with a higher Android version code, not an instruction to install an original, lower-code APK. Back up your settings before changing versions.
+In mpvRx, enable **Settings → About → Updates → Beta Update** to follow this feed. Tap **Download** in the update notification to download the signed APK and start installation. Android may still ask for approval. CI builds may contain regressions. A rollback is an older source commit rebuilt with a higher Android version code; it is not the original, lower-code APK. Back up your settings before changing versions.
 
 ## Publishing
 
