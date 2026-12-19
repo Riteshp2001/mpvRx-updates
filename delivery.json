@@ -1,7 +1,7 @@
 {
-  "transfer": "ci-transfer-50513093031-1",
-  "tag": "ci-3093606",
-  "sha": "a0ade3f7400551ac0e6be1aa8bc29bb188f06031",
+  "transfer": "ci-transfer-50524198253-1",
+  "tag": "ci-3093607",
+  "sha": "b0ea654e71e869beaba65d9009ef411d051709d7",
   "version": "3.4.0",
-  "checksum": "2c6d5664c40463bed48e3007c95dac2cc035931ded32c9b1ec5ac1df16b392a3"
+  "checksum": "9046d62e314b4d31ef9ee5d94f0ce15a0e4bf97333172289e3a3090800e56b0f"
 }
